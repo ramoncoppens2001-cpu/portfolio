@@ -9,7 +9,7 @@ Excel-bestand. Alles gebeurt in de browser, zonder internet.
 ## Wat er in deze map staat
 
 ```
-index.html        de tool, met de handleiding erin (huidige versie: 1.33, 25 november 2026)
+index.html        de tool, met de handleiding erin (huidige versie: 1.36, 17 december 2026)
 CLAUDE.md         dit bestand
 query/query.txt   de twee Power Query's (M) van de gebruiker: tblQuery en tblVHE uit de rekenmodellen in tabel Paden
 ```
@@ -36,6 +36,9 @@ query/query.txt   de twee Power Query's (M) van de gebruiker: tblQuery en tblVHE
 - **Eén bestand, zonder internet.** Geen CDN, geen externe lettertypes of scripts (cdn.jsdelivr.net,
   fonts.googleapis.com, unpkg.com en dergelijke). Alles wat nodig is, zit al in `index.html`
   (xlsx-js-style 1.2.0, lettertypes van het rapport, kaartdata, omslagbeelden).
+- **Beelden altijd in hoge kwaliteit.** `KUBUS.geel`/`.navy` (scherm én rapportomslag) komen uit `.assets/Headers`
+  (C_240110_N9 en N25, navy bijgekleurd), 2880 px breed, JPEG kwaliteit 90 zonder kleursubsampling (`.testhulp/kubus.py`).
+  Geen kleine of zwaar gecomprimeerde versies: op een groot scherm met schaal 2 zie je dan blokjes en banden.
 - **Data blijft in de browser.** Nooit data naar een server, geen statistieken of telemetrie. Alleen de kaart
   vraagt iets op bij PDOK (Kadaster): tegels als de gebruiker Topografisch kiest, en adressen (alleen straat,
   huisnummer en plaats) via de schakelaar in het venster ‘Wat wil je zien?’ of de knop op de kaart. Die schakelaar
@@ -102,9 +105,20 @@ query/query.txt   de twee Power Query's (M) van de gebruiker: tblQuery en tblVHE
   ook in rapport en Excel, en zeg in de tekst welke manier het is (`verschilPerObject()`). De waardebrug
   rekent altijd met totalen. Uitleg bij een totaal op het scherm: `totaalTip(objs, veld)` als `data-tip`.
 - Schermen: `naar("data" | "inrichten" | "overzicht" | "kaart" | "objecten" | "vhe" | "rapport")`.
-- Opzet in drie stappen (sinds 1.28): **1 Importeren** (`data`), **2 Inrichten** (`inrichten`), **3 Overzicht**. Zolang
-  `ingericht()` onwaar is (geen data, `S.ovKeuzeGedaan` uit of geen `S.overzicht.soort`) toont `tekenKop()` drie genummerde
-  stappen (`#stappen.opzet`); daarna tabs (Data, Inrichten | Overzicht, Kaart, Objecten, VHE's, Rapport).
+- Opzet (sinds 1.35): **1 Importeren** (`data`), **2 Opdrachtgever** (`gegevens`, `#/start/opdrachtgever`, `tekenGegevens`),
+  **3 Soort vastgoed** (`soort`, `#/start/soort`, `tekenSoort`, met de PDOK-schakelaar), dan direct het overzicht (`inToepassen()`).
+  Na het laden gaat `naNieuweData(tekst, { verder: true })` vanzelf naar de volgende stap. Zolang `ingericht()` onwaar is toont
+  `tekenKop()` die drie stappen (`#stappen.opzet`); daarna alleen de tabs `TABS` (Overzicht, Kaart, Objecten, VHE's, Rapport).
+- Instellingen (sinds 1.35): knop `#knopInstellingen` (tandwiel, met `.stip` zolang `stipAan()`: aandachtspunten in de controle
+  die nog niet gezien zijn, `S.ctrlGezien`). Onderdelen `INST_STAPPEN`/`INST_MENU`: `instellingen` (Portefeuille: gegevens,
+  feiten, `nieuwePortefeuille()`), `inrichten`, `data`, `stijl`, `weergave`; zijbalk `#instNav` (`tekenInstNav`, `html[data-inst]`).
+  `#knopWeergave` en `↺` bestaan niet meer. Bij openen met data (één keer per tabsessie, `LS_SESSIE`) `openStartKeuze()`:
+  nieuw of verder. `portNaam()` (S.gegevens.portefeuille, anders bronnaam) staat boven het overzicht.
+- Stijl (sinds 1.35, blok na de `[data-modus]`-listener in 30-kern): `S.weergave.stijl` uit `STIJLEN` (creme, helder, navy, geel,
+  raster, modern, simpel; `html[data-stijl]`, opmaak in het blok na het donker-eind), `S.weergave.palet` uit `PALETTEN` en
+  `S.weergave.kleuren` (eigen kleur per rol in `KLEUR_ROLLEN`). `pasPaletToe()` zet `KL`, `KAART_KL`, `VHE_CAT` en `--data1` e.d.
+  vanuit een momentopname `PALET_STD`; `kleurControle()` rekent rood-/groenzwakte na (alle paletten zijn in orde; houd dat zo).
+  Het rapport met Klassiek volgt deze kleuren (`sjPalet` geeft null), andere sjablonen en Excel niet.
 - Inrichten (`tekenInrichten`, `koppelInrichten`, keuzes in `IN` tot je op `#inGa` klikt): de soort vastgoed uit `SOORTEN`
   (`resi`, `comm`, `mixed`: elk met standaard `tegels` en `kaarten`), voorgesteld door `stelSoortVoor()` (aandeel MV_Comm,
   anders eenheden, anders PropertyType). Kerncijfers als chips, onderdelen als schakelaars (`IN_GROEPEN`) en per onderdeel
@@ -140,8 +154,8 @@ query/query.txt   de twee Power Query's (M) van de gebruiker: tblQuery en tblVHE
   woningobjecten weg.
 - VHE-aansluiting (sinds 1.32): `vheAansluiting` boven de VHE-tabel (som VHE-waarden tegen MV van de gekoppelde objecten),
   `vheAfwijkChip` (‘≠ marktwaarde’) per bestand; de controle noemt niet afgestemde objecten met een verschil onder 1%.
-- Parkeer-VHE's (sinds 1.33): `isParkeerVhe(u)` (type met park, garage, carport, stalling, pp). Is Units_Total precies het aantal VHE's min de
-  parkeerplaatsen, dan geeft de controle een info-regel in plaats van ‘Aantal VHE's wijkt af’. In de voorbeelddata telt Units_Total ze wel mee.
+- Parkeer-VHE's (sinds 1.33): `isParkeerVhe(u)` (type met park, garage, carport, stalling, pp). Is Units_Total het aantal VHE's min de
+  parkeerplaatsen, of (1.34) het aantal woningen + commercieel (zonder parkeren en `cat` ov), dan geeft de controle een info-regel in plaats van ‘Aantal VHE's wijkt af’. In de voorbeelddata telt Units_Total ze wel mee.
 - Like-for-like is op 25-11-2026 onafhankelijk nagerekend (Python uit de ruwe regels, `.testhulp/lfl.py`, sinds 1.32 met de
   oppervlakregel en NAR alleen niet-woningen): sommen, gewogen rendementen, leegstand, beide manieren van Verschil, per
   portefeuille en de waardebrug kloppen tot op de laatste decimaal. In de voorbeelddata is Zwarte Janstraat 62 uitgebreid
@@ -192,6 +206,12 @@ query/query.txt   de twee Power Query's (M) van de gebruiker: tblQuery en tblVHE
   afgerond zijn), dan krijgt elke VHE waarde ÷ som × totaal, in hele euro's met de restjes bij de grootste delen. De ruwe
   waarden staan in `u.waardeRuw` en `u.vpvRuw` (en in het datablad van de Excel); het blad Controle heeft dan twee regels
   (zoals in het rekenmodel, en afgestemd). Een grotere afwijking blijft een aandachtspunt.
+- Parkeren per plaats (sinds 1.36, `parkeerPerPlaats` in `schaalVhe`): een parkeerregel (`isPplRegel`) kan de leegwaarde van één
+  plaats hebben. `u.plaatsen` (bron `auto` via `pplAuto`: precies één open parkeerregel, verschil met VPV = heel aantal × per plaats
+  binnen de afrondruimte, ≤ Units_Parking; of `zelf` uit `S.parkeren[pplSleutel(o, u)]`, 1 = hele regel). `vpvBasis(u)` = vpvRuw ×
+  plaatsen; daarna stemt `schaalDeel` af zoals altijd. Knop `.pplknop` in de VHE-tab opent `openPplVenster`. Controle: info-regel
+  (`actie: "ppl"`) en in de VPV-waarschuwing knoppen `pplLinks(o)` (`data-pplobj`/`data-pplnr`) naar hetzelfde venster;
+  `htmlNaarLog` laat knoppen weg, dus zet geen adressen in knopteksten. `vpvRuw` blijft zoals in het rekenmodel.
 
 ## Adressen op de kaart
 
@@ -284,7 +304,8 @@ De tool laat de wijzigingen zien onder ‘Over deze tool’.
   `pip install playwright` en `python -m playwright install chromium`).
 - Open `index.html` als `file://`, roep `await laadVoorbeeld()` aan (gemengd; ook `laadVoorbeeld("resi")` of
   `laadVoorbeeld("comm")`, zie `VOORBEELDEN`/`voorbeeldSet`) en wacht op `OBJ.length === 20`. `#knopVoorbeeld` opent
-  een keuze en staat alleen in beeld als er al data is. Daarna `gaNaarOverzicht()` en `#inGa` voor het overzicht; laad
+  een keuze en staat alleen in beeld als er al data is. De tool staat dan op Opdrachtgever: klik `#gegVerder` en daarna
+  `#soortGa` voor het overzicht (zie `.testhulp/test135.py` en `eind135.py`); laad
   nieuwe data vanaf het datascherm (`naar("data")`), anders telt het overzicht als al gezien. Data in de vorm van de
   query op de rekenmodellen: zet `DATA = { obj: {…kolommen met Bronbestand en Laadstatus…}, vhe: {…} }` en
   `await naNieuweData("test")` (zie `.testhulp/test129.py` als die er nog is). Blokkeer het netwerk met `ctx.route(re.compile(r"^https?://"), ...)`.
